@@ -134,6 +134,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
       <textarea id="noteIn" placeholder="Per esempio cena fuori, giornata pesante al lavoro"></textarea>
     </label>
     <div class="saved" id="saved"></div>
+    <button class="primary" id="copyDayBtn" type="button">📲 Copia il report di oggi</button>
+    <p class="hint">Ogni sera mandalo al tuo coach su WhatsApp.</p>
+    <textarea class="copybox" id="copyDayBox" readonly hidden aria-label="Report del giorno da copiare"></textarea>
   </section>
 
   <section class="card">
@@ -261,6 +264,8 @@ function renderDay() {
     m.appendChild(b);
   });
   $("noteIn").value = d.note || "";
+  $("copyDayBtn").textContent = k === todayIso ? "📲 Copia il report di oggi" : "📲 Copia il report di questo giorno";
+  $("copyDayBox").hidden = true;
 }
 
 function weekStats() {
@@ -304,6 +309,23 @@ function summary() {
   return L.join("\n");
 }
 
+function daySummary() {
+  const k = iso(sel), d = S.days[k] || {};
+  const g = GIORNI[sel.getDay()];
+  const L = [];
+  L.push(`*Report del giorno${S.profile.name ? " di " + S.profile.name : ""}*`);
+  L.push(`${g[0].toUpperCase() + g.slice(1)} ${fmtShort(sel)}`);
+  if (S.profile.goal) L.push(`🎯 Obiettivo ${S.profile.goal}`);
+  L.push("");
+  HABITS.filter(h => S.profile.habits.includes(h.id)).forEach(h => {
+    if (h.id === "acqua") { const a = d.acqua || 0; L.push(`${h.ico} ${h.name} ${a} di ${S.profile.liters} litri ${a >= S.profile.liters ? "✅" : "❌"}`); }
+    else L.push(`${h.ico} ${h.name} ${d[h.id] ? "✅" : "❌"}`);
+  });
+  if (d.mood) L.push(`${MOODS[d.mood - 1]} Umore ${d.mood} su 5`);
+  if (d.note) { L.push(""); L.push("*Nota*"); L.push(d.note); }
+  return L.join("\n");
+}
+
 function toast(t) { const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
 
 function renderSettings() {
@@ -328,6 +350,11 @@ $("closeSettings").onclick = () => { $("settings").hidden = true; renderAll(); }
 $("nameIn").addEventListener("input", e => { S.profile.name = e.target.value.trim(); save(); renderHello(); });
 $("goalIn").addEventListener("input", e => { S.profile.goal = e.target.value.trim(); save(); });
 $("litersIn").addEventListener("input", e => { const v = Math.max(1, Math.min(5, parseInt(e.target.value) || 2)); S.profile.liters = v; save(); renderAll(); });
+$("copyDayBtn").onclick = () => {
+  const t = daySummary();
+  const fallback = () => { const b = $("copyDayBox"); b.value = t; b.hidden = false; b.focus(); b.select(); toast("Tieni premuto sul testo e scegli Copia"); };
+  try { navigator.clipboard.writeText(t).then(() => toast("Report copiato, ora incollalo su WhatsApp ✓"), fallback); } catch (e) { fallback(); }
+};
 $("copyBtn").onclick = () => {
   const t = summary();
   const fallback = () => { const b = $("copyBox"); b.value = t; b.hidden = false; b.focus(); b.select(); toast("Tieni premuto sul testo e scegli Copia"); };
